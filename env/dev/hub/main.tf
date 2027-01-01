@@ -1,12 +1,11 @@
 module "resource_group" {
-  source = "git::https://github.com/SukhjiwanSinghAulakh/resource-group.git"
-
+  source = "git::https://github.com/SukhjiwanSinghAulakh/resource-group.git?ref=v1.0.0"
   environment     = var.environment
   resource_groups = var.resource_groups
 }
 
 module "virtual_network" {
-  source           = "git::https://github.com/SukhjiwanSinghAulakh/vnet.git"
+  source = "git::https://github.com/SukhjiwanSinghAulakh/vnet.git?ref=v1.0.0"
   depends_on       = [module.resource_group]
   environment      = var.environment
   virtual_networks = var.virtual_networks
@@ -14,7 +13,7 @@ module "virtual_network" {
 
 module "subnet" {
   depends_on  = [module.virtual_network]
-  source      = "git::https://github.com/SukhjiwanSinghAulakh/subnet.git"
+  source = "git::https://github.com/SukhjiwanSinghAulakh/subnet.git?ref=v1.0.0"
   environment = var.environment
   subnets    = var.subnets
 
