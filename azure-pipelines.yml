@@ -215,7 +215,6 @@ stages:
 
           Approve to continue Terraform Apply.
         onTimeout: 'reject'
-
 # ==========================================
 # STAGE 5: TERRAFORM APPLY
 # ==========================================
@@ -245,41 +244,45 @@ stages:
         artifactName: 'terraform-plan'
         targetPath: '$(Build.SourcesDirectory)/${{ parameters.scanDirectory }}'
 
-    - task: TerraformTask@5
+    - task: PowerShell@2
       displayName: 'Terraform Init'
       inputs:
-        provider: 'azurerm'
-        command: 'init'
-        workingDirectory: '$(Build.SourcesDirectory)/${{ parameters.scanDirectory }}'
-        backendServiceArm: 'ado'
-        backendAzureRmResourceGroupName: 'key'
-        backendAzureRmStorageAccountName: '010127'
-        backendAzureRmContainerName: 'hub'
-        backendAzureRmKey: 'dev/hub.tfstate'
-        commandOptions: '-lockfile=readonly'
-
-    - task: PowerShell@2
-      displayName: 'Verify Terraform Plan File'
-      inputs:
         targetType: 'inline'
+        workingDirectory: '$(Build.SourcesDirectory)/${{ parameters.scanDirectory }}'
         script: |
-          $path = "$(Build.SourcesDirectory)/${{ parameters.scanDirectory }}"
+          terraform version
+          terraform init -input=false -lockfile=readonly `
+            -backend-config="storage_account_name=010127" `
+            -backend-config="container_name=hub" `
+            -backend-config="key=dev/hub.tfstate" `
+            -backend-config="resource_group_name=key" `
+            -backend-config="subscription_id=51150ef2-a092-4e25-b64c-9e13898278e2" `
+            -backend-config="use_azuread_auth=true"
 
-          Write-Host "Checking directory: $path"
-
-          Get-ChildItem -Path $path -Force
-
-          if (!(Test-Path "$path/tfplan")) {
-              throw "ERROR: tfplan file not found!"
+          if ($LASTEXITCODE -ne 0) {
+              throw "Terraform Init failed"
           }
 
-          Write-Host "SUCCESS: tfplan file found."   
+    - task: PowerShell@2
+      displayName: 'Verify Plan File'
+      inputs:
+        targetType: 'inline'
+        workingDirectory: '$(Build.SourcesDirectory)/${{ parameters.scanDirectory }}'
+        script: |
+          if (!(Test-Path ".\tfplan")) {
+              throw "tfplan file not found"
+          }
 
-    - task: TerraformTask@5
+          Write-Host "Terraform plan file found successfully"
+
+    - task: PowerShell@2
       displayName: 'Terraform Apply'
       inputs:
-        provider: 'azurerm'
-        command: 'apply'
+        targetType: 'inline'
         workingDirectory: '$(Build.SourcesDirectory)/${{ parameters.scanDirectory }}'
-        environmentServiceNameAzureRM: 'ado'
-        commandOptions: 'tfplan'
+        script: |
+          terraform apply -input=false -auto-approve tfplan
+
+          if ($LASTEXITCODE -ne 0) {
+              throw "Terraform Apply failed"
+          }
