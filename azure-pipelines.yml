@@ -1,9 +1,9 @@
 
-trigger:
-  branches:
-    include:
-      - main
-      - feature/*
+# trigger:
+#   branches:
+#     include:
+#       - main
+#       - feature/*
 
 parameters:
 - name: scanDirectory
