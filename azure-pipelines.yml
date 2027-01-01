@@ -44,7 +44,7 @@ stages:
     - task: TerraformInstaller@1
       displayName: 'Install Terraform'
       inputs:
-        terraformVersion: 'latest'
+        terraformVersion: '1.14.6'
 
     - task: TerraformTask@5
       displayName: 'Terraform Init'
@@ -236,7 +236,7 @@ stages:
     - task: TerraformInstaller@1
       displayName: 'Install Terraform'
       inputs:
-        terraformVersion: 'latest'
+        terraformVersion: '1.14.6'
 
     - task: DownloadPipelineArtifact@2
       displayName: 'Download Terraform Plan'
