@@ -14,7 +14,6 @@ parameters:
     - 'env/dev/hub'
     - 'env/dev/spoke-mono'
     - 'env/dev/spoke-app'
-    - 'env/dev/spoke-micro'
 
 - name: scanTool
   displayName: 'Select Security Scan Tool'
@@ -28,87 +27,20 @@ parameters:
 stages:
 
 # ==========================================
-# STAGE 1: SECURITY SCAN
+# STAGE 1: TERRAFORM INIT
 # ==========================================
 
-- stage: Security_Scan
-  displayName: 'Terraform Security Scan'
+- stage: Terraform_Init
+  displayName: 'Terraform Init'
 
   jobs:
-  - job: Terraform_Scan
-    displayName: 'Run Selected Scan Tools'
+  - job: Init
+    displayName: 'Initialize Terraform'
 
     pool:
       name: sukh
 
     steps:
-    - task: PowerShell@2
-      displayName: 'TFLint and tfsec Scan'
-      inputs:
-        targetType: 'inline'
-        script: |
-          $ScanDirectory = "$(Build.SourcesDirectory)/${{ parameters.scanDirectory }}"
-          $ScanTool = "${{ parameters.scanTool }}"
-
-          Write-Host "Selected Directory: $ScanDirectory"
-          Write-Host "Selected Scan Tool: $ScanTool"
-
-          if (!(Test-Path $ScanDirectory)) {
-              throw "Directory not found: $ScanDirectory"
-          }
-
-          Set-Location $ScanDirectory
-
-          # TFLint Scan
-          if ($ScanTool -eq "TFLint" -or $ScanTool -eq "Both") {
-
-              Write-Host "========== TFLINT SCAN =========="
-
-              tflint --init
-
-              if ($LASTEXITCODE -ne 0) {
-                  throw "TFLint initialization failed"
-              }
-
-              tflint --recursive
-
-              if ($LASTEXITCODE -ne 0) {
-                  throw "TFLint scan failed"
-              }
-          }
-
-          # tfsec Scan
-          if ($ScanTool -eq "tfsec" -or $ScanTool -eq "Both") {
-
-              Write-Host "========== TFSEC SCAN =========="
-
-              tfsec .
-
-              if ($LASTEXITCODE -ne 0) {
-                  throw "tfsec scan failed"
-              }
-          }
-
-          Write-Host "========== SECURITY SCAN COMPLETED =========="
-
-# ==========================================
-# STAGE 2: TERRAFORM PLAN
-# ==========================================
-
-- stage: Terraform_Plan
-  displayName: 'Terraform Init, Validate and Plan'
-  dependsOn: Security_Scan
-  condition: succeeded()
-
-  jobs:
-  - job: Terraform_Plan_Job
-    displayName: 'Terraform Plan'
-
-    pool:
-      name: sukh
-
-    steps:
-
     - task: TerraformInstaller@1
       displayName: 'Install Terraform'
       inputs:
@@ -126,6 +58,83 @@ stages:
         backendAzureRmContainerName: 'hub'
         backendAzureRmKey: 'dev/hub.tfstate'
 
+# ==========================================
+# STAGE 2: SECURITY SCAN
+# ==========================================
+
+- stage: Security_Scan
+  displayName: 'Security Scan'
+  dependsOn: Terraform_Init
+  condition: succeeded()
+
+  jobs:
+  - job: Terraform_Scan
+    displayName: 'Run Selected Scan Tools'
+
+    pool:
+      name: sukh
+
+    steps:
+    - task: PowerShell@2
+      displayName: 'TFLint and tfsec Scan'
+      inputs:
+        targetType: 'inline'
+        script: |
+          $ScanDirectory = "$(Build.SourcesDirectory)/${{ parameters.scanDirectory }}"
+          $ScanTool = "${{ parameters.scanTool }}"
+
+          Set-Location $ScanDirectory
+
+          Write-Host "Directory: $ScanDirectory"
+          Write-Host "Scan Tool: $ScanTool"
+
+          if ($ScanTool -eq "TFLint" -or $ScanTool -eq "Both") {
+
+              Write-Host "========== TFLINT SCAN =========="
+
+              tflint --init
+
+              if ($LASTEXITCODE -ne 0) {
+                  throw "TFLint initialization failed"
+              }
+
+              tflint --recursive
+
+              if ($LASTEXITCODE -ne 0) {
+                  throw "TFLint scan failed"
+              }
+          }
+
+          if ($ScanTool -eq "tfsec" -or $ScanTool -eq "Both") {
+
+              Write-Host "========== TFSEC SCAN =========="
+
+              tfsec .
+
+              if ($LASTEXITCODE -ne 0) {
+                  throw "tfsec scan failed"
+              }
+          }
+
+          Write-Host "Security Scan Completed"
+
+# ==========================================
+# STAGE 3: TERRAFORM FORMAT & VALIDATE
+# ==========================================
+
+- stage: Terraform_Validation
+  displayName: 'Terraform Format and Validate'
+  dependsOn: Security_Scan
+  condition: succeeded()
+
+  jobs:
+  - job: Format_Validate
+    displayName: 'Format and Validate'
+
+    pool:
+      name: sukh
+
+    steps:
     - task: PowerShell@2
       displayName: 'Terraform Format Check'
       inputs:
@@ -136,7 +145,7 @@ stages:
           terraform fmt -check -recursive
 
           if ($LASTEXITCODE -ne 0) {
-              throw "Terraform formatting check failed"
+              throw "Terraform format check failed"
           }
 
     - task: TerraformTask@5
@@ -163,12 +172,12 @@ stages:
         publishLocation: 'pipeline'
 
 # ==========================================
-# STAGE 3: MANUAL APPROVAL
+# STAGE 4: MANUAL APPROVAL
 # ==========================================
 
 - stage: Approval
   displayName: 'Manual Approval'
-  dependsOn: Terraform_Plan
+  dependsOn: Terraform_Validation
   condition: succeeded()
 
   jobs:
@@ -188,16 +197,16 @@ stages:
         approvers: 'sukh@online'
         allowApproversToApproveTheirOwnRuns: true
         instructions: |
-          Please review the Terraform Plan.
+          Review Terraform Plan before approval.
 
-          Selected Directory: ${{ parameters.scanDirectory }}
-          Selected Scan Tool: ${{ parameters.scanTool }}
+          Directory: ${{ parameters.scanDirectory }}
+          Scan Tool: ${{ parameters.scanTool }}
 
           Approve to continue Terraform Apply.
         onTimeout: 'reject'
 
 # ==========================================
-# STAGE 4: TERRAFORM APPLY
+# STAGE 5: TERRAFORM APPLY
 # ==========================================
 
 - stage: Terraform_Apply
@@ -206,14 +215,13 @@ stages:
   condition: succeeded()
 
   jobs:
-  - job: Terraform_Apply_Job
+  - job: Apply
     displayName: 'Apply Approved Terraform Plan'
 
     pool:
       name: sukh
 
     steps:
-
     - task: TerraformInstaller@1
       displayName: 'Install Terraform'
       inputs:
