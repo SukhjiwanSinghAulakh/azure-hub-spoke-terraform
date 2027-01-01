@@ -1,8 +1,8 @@
 terraform {
   backend "azurerm" {
-    resource_group_name  = "rg-terraform-state"
-    storage_account_name = "stterraformstate001"
-    container_name       = "tfstate"
+    resource_group_name  = "key"
+    storage_account_name = "010127"
+    container_name       = "hub"
     key                  = "dev/hub.tfstate"
   }
 }
