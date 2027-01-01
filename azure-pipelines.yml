@@ -256,6 +256,7 @@ stages:
         backendAzureRmStorageAccountName: '010127'
         backendAzureRmContainerName: 'hub'
         backendAzureRmKey: 'dev/hub.tfstate'
+        commandOptions: '-lockfile=readonly'
 
     - task: TerraformTask@5
       displayName: 'Terraform Apply'
