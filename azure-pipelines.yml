@@ -147,6 +147,12 @@ stages:
           if ($LASTEXITCODE -ne 0) {
               throw "Terraform format check failed"
           }
+    - task: PowerShell@2
+      displayName: 'Terraform Init'
+      inputs:
+        targetType: 'inline'
+        script: |
+          terraform init -input=false
 
     - task: TerraformTask@5
       displayName: 'Terraform Validate'
