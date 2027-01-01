@@ -262,8 +262,4 @@ stages:
         targetType: 'inline'
         workingDirectory: '$(Build.SourcesDirectory)/${{ parameters.scanDirectory }}'
         script: |
-          terraform apply -input=false -auto-approve tfplan
-
-          if ($LASTEXITCODE -ne 0) {
-              throw "Terraform Apply failed"
-          }
+          terraform apply -auto-approve
