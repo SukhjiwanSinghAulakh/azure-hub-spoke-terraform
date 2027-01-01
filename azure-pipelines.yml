@@ -244,6 +244,31 @@ stages:
         artifactName: 'terraform-plan'
         targetPath: '$(Build.SourcesDirectory)/${{ parameters.scanDirectory }}'
 
+    - task: AzureCLI@2
+      displayName: 'Test ADO Blob Storage Permission'
+      inputs:
+        azureSubscription: 'ado'
+        scriptType: 'ps'
+        scriptLocation: 'inlineScript'
+        inlineScript: |
+          Write-Host "Checking Service Connection Identity"
+
+          az account show --query "{Subscription:id,User:user.name,Type:user.type}" -o json
+
+          Write-Host "Testing Blob Container Access"
+
+          az storage blob list `
+            --account-name 010127 `
+            --container-name hub `
+            --auth-mode login `
+            -o table
+
+          if ($LASTEXITCODE -ne 0) {
+              throw "ADO Service Connection cannot access Blob Storage"
+          }
+
+          Write-Host "Blob Storage Access Successful"
+    
     - task: TerraformTask@5
       displayName: 'Terraform Init'
       inputs:
