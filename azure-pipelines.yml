@@ -1,9 +1,9 @@
 
-trigger:
-  branches:
-    include:
-      - main
-      - feature/*
+# trigger:
+#   branches:
+#     include:
+#       - main
+#       - feature/*
 
 parameters:
 - name: scanDirectory
@@ -14,6 +14,7 @@ parameters:
     - 'env/dev/hub'
     - 'env/dev/spoke-mono'
     - 'env/dev/spoke-app'
+    - 'env/dev/spoke-micro'
 
 - name: scanTool
   displayName: 'Select Security Scan Tool'
@@ -44,7 +45,7 @@ stages:
     - task: TerraformInstaller@1
       displayName: 'Install Terraform'
       inputs:
-        terraformVersion: 'latest'
+        terraformVersion: '1.14.6'
 
     - task: TerraformTask@5
       displayName: 'Terraform Init'
@@ -147,7 +148,18 @@ stages:
           if ($LASTEXITCODE -ne 0) {
               throw "Terraform format check failed"
           }
-
+    - task: TerraformTask@5
+      displayName: 'Terraform Init'
+      inputs:
+        provider: 'azurerm'
+        command: 'init'
+        workingDirectory: '$(Build.SourcesDirectory)/${{ parameters.scanDirectory }}'
+        backendServiceArm: 'ado'
+        backendAzureRmResourceGroupName: 'key'
+        backendAzureRmStorageAccountName: '010127'
+        backendAzureRmContainerName: 'hub'
+        backendAzureRmKey: 'dev/hub.tfstate'
+    
     - task: TerraformTask@5
       displayName: 'Terraform Validate'
       inputs:
@@ -193,8 +205,8 @@ stages:
       displayName: 'Waiting for Approval'
       timeoutInMinutes: 1440
       inputs:
-        notifyUsers: 'sukh@online'
-        approvers: 'sukh@online'
+        notifyUsers: 'Sukhjiwansingh@b18g12.onlin'
+        approvers: 'Sukhjiwansingh@b18g12.online'
         allowApproversToApproveTheirOwnRuns: true
         instructions: |
           Review Terraform Plan before approval.
@@ -204,7 +216,6 @@ stages:
 
           Approve to continue Terraform Apply.
         onTimeout: 'reject'
-
 # ==========================================
 # STAGE 5: TERRAFORM APPLY
 # ==========================================
@@ -225,7 +236,7 @@ stages:
     - task: TerraformInstaller@1
       displayName: 'Install Terraform'
       inputs:
-        terraformVersion: 'latest'
+        terraformVersion: '1.14.6'
 
     - task: DownloadPipelineArtifact@2
       displayName: 'Download Terraform Plan'
@@ -246,11 +257,10 @@ stages:
         backendAzureRmContainerName: 'hub'
         backendAzureRmKey: 'dev/hub.tfstate'
 
-    - task: TerraformTask@5
+    - task: PowerShell@2
       displayName: 'Terraform Apply'
       inputs:
-        provider: 'azurerm'
-        command: 'apply'
+        targetType: 'inline'
         workingDirectory: '$(Build.SourcesDirectory)/${{ parameters.scanDirectory }}'
-        environmentServiceNameAzureRM: 'ado'
-        commandOptions: 'tfplan'
+        script: |
+          terraform apply -auto-approve
