@@ -258,6 +258,23 @@ stages:
         backendAzureRmKey: 'dev/hub.tfstate'
         commandOptions: '-lockfile=readonly'
 
+    - task: PowerShell@2
+      displayName: 'Verify Terraform Plan File'
+      inputs:
+        targetType: 'inline'
+        script: |
+          $path = "$(Build.SourcesDirectory)/${{ parameters.scanDirectory }}"
+
+          Write-Host "Checking directory: $path"
+
+          Get-ChildItem -Path $path -Force
+
+          if (!(Test-Path "$path/tfplan")) {
+              throw "ERROR: tfplan file not found!"
+          }
+
+          Write-Host "SUCCESS: tfplan file found."   
+
     - task: TerraformTask@5
       displayName: 'Terraform Apply'
       inputs:
