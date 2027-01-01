@@ -204,8 +204,8 @@ stages:
       displayName: 'Waiting for Approval'
       timeoutInMinutes: 1440
       inputs:
-        notifyUsers: 'sukh@online'
-        approvers: 'sukh@online'
+        notifyUsers: 'Sukhjiwansingh@b18g12.onlin'
+        approvers: 'Sukhjiwansingh@b18g12.online'
         allowApproversToApproveTheirOwnRuns: true
         instructions: |
           Review Terraform Plan before approval.
