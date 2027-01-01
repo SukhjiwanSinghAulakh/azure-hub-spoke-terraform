@@ -54,7 +54,7 @@ public_ips = {
   AzureFirewall = {
     name                = "AzureFirewall"
     resource_group_name = "dev-rg-hub"
-    location = "East US"
+    location            = "East US"
 
     allocation_method = "Static"
     sku               = "Standard"
@@ -74,7 +74,7 @@ public_ips = {
   AzureBastion = {
     name                = "AzureBastion"
     resource_group_name = "dev-rg-hub"
-    location = "East US"
+    location            = "East US"
 
     allocation_method = "Static"
     sku               = "Standard"
