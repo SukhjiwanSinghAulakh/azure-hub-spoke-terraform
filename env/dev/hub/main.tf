@@ -22,14 +22,14 @@ module "subnet" {
 }
 
 module "public_ip" {
-  source = "git::https://github.com/SukhjiwanSinghAulakh/Public-IP.git"
+  source = "git::https://github.com/SukhjiwanSinghAulakh/Public-IP.git?ref=v1.0.0"
   depends_on = [module.resource_group]
   environment = var.environment
   public_ips  = var.public_ips
 }
 
 module "azure_bastion" {
-  source   = "git::https://github.com/SukhjiwanSinghAulakh/Azure-Bastion-Terraform-Module.git"
+ source = "git::https://github.com/SukhjiwanSinghAulakh/Azure-Bastion-Terraform-Module.git?ref=v1.0.0"
   bastions = var.bastions
 
   depends_on = [
@@ -39,17 +39,11 @@ module "azure_bastion" {
 }
 
 module "azure_firewall" {
-  source    = "git::https://github.com/SukhjiwanSinghAulakh/azurerm_firewall.git"
+  source = "git::https://github.com/SukhjiwanSinghAulakh/azurerm_firewall.git?ref=v1.0.0"
   firewalls = var.firewalls
   depends_on = [
     module.subnet,module.public_ip
   ]
 }
-
-
-
-
-
-
 
 
