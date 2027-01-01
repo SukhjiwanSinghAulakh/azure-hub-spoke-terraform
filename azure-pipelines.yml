@@ -1,52 +1,256 @@
-# Starter pipeline
-# Start with a minimal pipeline that you can customize to build and deploy your code.
-# Add steps that build, run tests, deploy, and more:
-# https://aka.ms/yaml
 
 trigger:
-- main
-- feature/*
+  branches:
+    include:
+      - main
+      - feature/*
 
-pool:
-  vmImage: sukh
+parameters:
+- name: scanDirectory
+  displayName: 'Select Terraform Directory'
+  type: string
+  default: 'env/dev/hub'
+  values:
+    - 'env/dev/hub'
+    - 'env/dev/spoke-mono'
+    - 'env/dev/spoke-app'
 
-steps:
-  displayName: 'Hub infra create '
-  step:
-  - jobs:
-    displayName: 'scan tools run '
-    
-    job:
-    displayName: 'tflint scan '
-      pool: sukh
-      - script:
-        - task: PowerShell@2
-          inputs:
-            targetType: 'inline'
-            script: 'Get-ChildItem -Path . -Filter "*.tf" -Recurse | Select-Object -ExpandProperty DirectoryName -Unique | ForEach-Object { Write-Host "`n========== SCANNING: $_ ==========" -ForegroundColor Cyan; Push-Location $_; terraform fmt -check; terraform validate; tflint --init; tflint; Pop-Location }'
-    job:
-    displayName: 'tfsec scan '
-      pool: sukh
-      - script:
-        - task: PowerShell@2
-          inputs:
-            targetType: 'inline'
-            script: 'Get-ChildItem -Path . -Filter "*.tf" -Recurse | Select-Object -ExpandProperty DirectoryName -Unique | ForEach-Object { Write-Host "`n========== TFSEC SCAN: $_ ==========" -ForegroundColor Cyan; tfsec $_ --soft-fail }'
-            errorActionPreference: 'continue'
+- name: scanTool
+  displayName: 'Select Security Scan Tool'
+  type: string
+  default: 'Both'
+  values:
+    - 'TFLint'
+    - 'tfsec'
+    - 'Both'
 
-    job:
-    displayName: 'terraform init '
-      pool: sukh
-      - script:
-        
-    
+stages:
 
+# ==========================================
+# STAGE 1: TERRAFORM INIT
+# ==========================================
 
-    
+- stage: Terraform_Init
+  displayName: 'Terraform Init'
 
+  jobs:
+  - job: Init
+    displayName: 'Initialize Terraform'
 
+    pool:
+      name: sukh
 
-- script: |
-    echo Add other tasks to build, test, and deploy your project.
-    echo See https://aka.ms/yaml
-  displayName: 'Run a multi-line script'
+    steps:
+    - task: TerraformInstaller@1
+      displayName: 'Install Terraform'
+      inputs:
+        terraformVersion: 'latest'
+
+    - task: TerraformTask@5
+      displayName: 'Terraform Init'
+      inputs:
+        provider: 'azurerm'
+        command: 'init'
+        workingDirectory: '$(Build.SourcesDirectory)/${{ parameters.scanDirectory }}'
+        backendServiceArm: 'ado'
+        backendAzureRmResourceGroupName: 'key'
+        backendAzureRmStorageAccountName: '010127'
+        backendAzureRmContainerName: 'hub'
+        backendAzureRmKey: 'dev/hub.tfstate'
+
+# ==========================================
+# STAGE 2: SECURITY SCAN
+# ==========================================
+
+- stage: Security_Scan
+  displayName: 'Security Scan'
+  dependsOn: Terraform_Init
+  condition: succeeded()
+
+  jobs:
+  - job: Terraform_Scan
+    displayName: 'Run Selected Scan Tools'
+
+    pool:
+      name: sukh
+
+    steps:
+    - task: PowerShell@2
+      displayName: 'TFLint and tfsec Scan'
+      inputs:
+        targetType: 'inline'
+        script: |
+          $ScanDirectory = "$(Build.SourcesDirectory)/${{ parameters.scanDirectory }}"
+          $ScanTool = "${{ parameters.scanTool }}"
+
+          Set-Location $ScanDirectory
+
+          Write-Host "Directory: $ScanDirectory"
+          Write-Host "Scan Tool: $ScanTool"
+
+          if ($ScanTool -eq "TFLint" -or $ScanTool -eq "Both") {
+
+              Write-Host "========== TFLINT SCAN =========="
+
+              tflint --init
+
+              if ($LASTEXITCODE -ne 0) {
+                  throw "TFLint initialization failed"
+              }
+
+              tflint --recursive
+
+              if ($LASTEXITCODE -ne 0) {
+                  throw "TFLint scan failed"
+              }
+          }
+
+          if ($ScanTool -eq "tfsec" -or $ScanTool -eq "Both") {
+
+              Write-Host "========== TFSEC SCAN =========="
+
+              tfsec .
+
+              if ($LASTEXITCODE -ne 0) {
+                  throw "tfsec scan failed"
+              }
+          }
+
+          Write-Host "Security Scan Completed"
+
+# ==========================================
+# STAGE 3: TERRAFORM FORMAT & VALIDATE
+# ==========================================
+
+- stage: Terraform_Validation
+  displayName: 'Terraform Format and Validate'
+  dependsOn: Security_Scan
+  condition: succeeded()
+
+  jobs:
+  - job: Format_Validate
+    displayName: 'Format and Validate'
+
+    pool:
+      name: sukh
+
+    steps:
+    - task: PowerShell@2
+      displayName: 'Terraform Format Check'
+      inputs:
+        targetType: 'inline'
+        script: |
+          Set-Location "$(Build.SourcesDirectory)/${{ parameters.scanDirectory }}"
+
+          terraform fmt -check -recursive
+
+          if ($LASTEXITCODE -ne 0) {
+              throw "Terraform format check failed"
+          }
+
+    - task: TerraformTask@5
+      displayName: 'Terraform Validate'
+      inputs:
+        provider: 'azurerm'
+        command: 'validate'
+        workingDirectory: '$(Build.SourcesDirectory)/${{ parameters.scanDirectory }}'
+
+    - task: TerraformTask@5
+      displayName: 'Terraform Plan'
+      inputs:
+        provider: 'azurerm'
+        command: 'plan'
+        workingDirectory: '$(Build.SourcesDirectory)/${{ parameters.scanDirectory }}'
+        environmentServiceNameAzureRM: 'ado'
+        commandOptions: '-out=tfplan'
+
+    - task: PublishPipelineArtifact@1
+      displayName: 'Publish Terraform Plan'
+      inputs:
+        targetPath: '$(Build.SourcesDirectory)/${{ parameters.scanDirectory }}/tfplan'
+        artifact: 'terraform-plan'
+        publishLocation: 'pipeline'
+
+# ==========================================
+# STAGE 4: MANUAL APPROVAL
+# ==========================================
+
+- stage: Approval
+  displayName: 'Manual Approval'
+  dependsOn: Terraform_Validation
+  condition: succeeded()
+
+  jobs:
+  - job: Manual_Approval
+    displayName: 'Approve Terraform Apply'
+
+    pool: server
+
+    timeoutInMinutes: 1440
+
+    steps:
+    - task: ManualValidation@1
+      displayName: 'Waiting for Approval'
+      timeoutInMinutes: 1440
+      inputs:
+        notifyUsers: 'sukh@online'
+        approvers: 'sukh@online'
+        allowApproversToApproveTheirOwnRuns: true
+        instructions: |
+          Review Terraform Plan before approval.
+
+          Directory: ${{ parameters.scanDirectory }}
+          Scan Tool: ${{ parameters.scanTool }}
+
+          Approve to continue Terraform Apply.
+        onTimeout: 'reject'
+
+# ==========================================
+# STAGE 5: TERRAFORM APPLY
+# ==========================================
+
+- stage: Terraform_Apply
+  displayName: 'Terraform Apply'
+  dependsOn: Approval
+  condition: succeeded()
+
+  jobs:
+  - job: Apply
+    displayName: 'Apply Approved Terraform Plan'
+
+    pool:
+      name: sukh
+
+    steps:
+    - task: TerraformInstaller@1
+      displayName: 'Install Terraform'
+      inputs:
+        terraformVersion: 'latest'
+
+    - task: DownloadPipelineArtifact@2
+      displayName: 'Download Terraform Plan'
+      inputs:
+        buildType: 'current'
+        artifactName: 'terraform-plan'
+        targetPath: '$(Build.SourcesDirectory)/${{ parameters.scanDirectory }}'
+
+    - task: TerraformTask@5
+      displayName: 'Terraform Init'
+      inputs:
+        provider: 'azurerm'
+        command: 'init'
+        workingDirectory: '$(Build.SourcesDirectory)/${{ parameters.scanDirectory }}'
+        backendServiceArm: 'ado'
+        backendAzureRmResourceGroupName: 'key'
+        backendAzureRmStorageAccountName: '010127'
+        backendAzureRmContainerName: 'hub'
+        backendAzureRmKey: 'dev/hub.tfstate'
+
+    - task: TerraformTask@5
+      displayName: 'Terraform Apply'
+      inputs:
+        provider: 'azurerm'
+        command: 'apply'
+        workingDirectory: '$(Build.SourcesDirectory)/${{ parameters.scanDirectory }}'
+        environmentServiceNameAzureRM: 'ado'
+        commandOptions: 'tfplan'
