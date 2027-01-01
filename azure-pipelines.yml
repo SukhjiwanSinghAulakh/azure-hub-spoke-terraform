@@ -244,36 +244,18 @@ stages:
         artifactName: 'terraform-plan'
         targetPath: '$(Build.SourcesDirectory)/${{ parameters.scanDirectory }}'
 
-    - task: PowerShell@2
+    - task: TerraformTask@5
       displayName: 'Terraform Init'
       inputs:
-        targetType: 'inline'
+        provider: 'azurerm'
+        command: 'init'
         workingDirectory: '$(Build.SourcesDirectory)/${{ parameters.scanDirectory }}'
-        script: |
-          terraform version
-          terraform init -input=false -lockfile=readonly `
-            -backend-config="storage_account_name=010127" `
-            -backend-config="container_name=hub" `
-            -backend-config="key=dev/hub.tfstate" `
-            -backend-config="resource_group_name=key" `
-            -backend-config="subscription_id=51150ef2-a092-4e25-b64c-9e13898278e2" `
-            -backend-config="use_azuread_auth=true"
-
-          if ($LASTEXITCODE -ne 0) {
-              throw "Terraform Init failed"
-          }
-
-    - task: PowerShell@2
-      displayName: 'Verify Plan File'
-      inputs:
-        targetType: 'inline'
-        workingDirectory: '$(Build.SourcesDirectory)/${{ parameters.scanDirectory }}'
-        script: |
-          if (!(Test-Path ".\tfplan")) {
-              throw "tfplan file not found"
-          }
-
-          Write-Host "Terraform plan file found successfully"
+        backendServiceArm: 'ado'
+        backendAzureRmResourceGroupName: 'key'
+        backendAzureRmStorageAccountName: '010127'
+        backendAzureRmContainerName: 'hub'
+        backendAzureRmKey: 'dev/hub.tfstate'
+        commandOptions: '-lockfile=readonly'
 
     - task: PowerShell@2
       displayName: 'Terraform Apply'
