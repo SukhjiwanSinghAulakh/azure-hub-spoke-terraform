@@ -1,145 +1,143 @@
 # ☁️ Azure Hub Infrastructure | Terraform
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Microsoft_Azure-Cloud-blue?logo=microsoftazure&logoColor=white" />
-  <img src="https://img.shields.io/badge/Terraform-Infrastructure_as_Code-7B42BC?logo=terraform&logoColor=white" />
-  <img src="https://img.shields.io/badge/Environment-DEV-success" />
-  <img src="https://img.shields.io/badge/Region-East_US-blue" />
+  <img src="https://img.shields.io/badge/Microsoft-Azure-0078D4?logo=microsoftazure&logoColor=white" />
+  <img src="https://img.shields.io/badge/IaC-Terraform-7B42BC?logo=terraform&logoColor=white" />
+  <img src="https://img.shields.io/badge/Environment-DEV-blue" />
+  <img src="https://img.shields.io/badge/Region-East%20US-orange" />
+  <img src="https://img.shields.io/badge/Network-Hub%20Architecture-green" />
 </p>
 
-## 📌 Overview
+## 📌 Project Overview
 
-This project provisions a centralized **Azure Hub Network Infrastructure** using Terraform.
+This project provisions a secure **Azure Hub Network Infrastructure** using Terraform.
 
-The Hub network provides centralized connectivity, secure remote administration, network security, and gateway connectivity for Azure Spoke networks.
+The Hub network provides centralized network connectivity and security services for future Spoke networks.
 
-The infrastructure follows the Azure Hub-and-Spoke networking architecture.
+### 🎯 Key Components
 
-## ✨ Features
+- 🌐 Azure Resource Group
+- 🕸️ Azure Virtual Network (VNet)
+- 🧩 Azure Subnets
+- 🌍 Azure Public IP Addresses
+- 🛡️ Azure Bastion
+- 🔥 Azure Firewall
+- 🚪 Gateway Subnet (VPN Gateway ready)
 
-- 🏢 Azure Resource Group provisioning
-- 🌐 Hub Virtual Network deployment
-- 🔹 Dedicated subnet architecture
-- 🛡️ Azure Bastion Standard deployment
-- 🔥 Azure Firewall Standard deployment
-- 🌍 Standard Static Public IP addresses
-- 🔐 Secure network access
-- 🚦 Gateway subnet for VPN Gateway connectivity
-- 🔁 Reusable Terraform modules
-- 🏷️ Resource tagging and environment management
+---
 
 ## 🏗️ Architecture
 
 ```text
-                    Azure Subscription
-                           |
-                     dev-rg-hub
-                           |
-                    dev-vnet-hub
+                  ☁️ Microsoft Azure
+                          |
+                  📁 dev-rg-hub
+                          |
+                  🌐 dev-vnet-hub
                     10.0.0.0/16
-                           |
-        +------------------+------------------+
-        |                  |                  |
- AzureBastionSubnet  AzureFirewallSubnet  GatewaySubnet
-   10.0.1.0/26         10.0.2.0/26         10.0.3.0/26
-        |                  |                  |
+                          |
+          ┌───────────────┼────────────────┐
+          |               |                |
+          ▼               ▼                ▼
+  🛡️ AzureBastionSubnet  🔥 AzureFirewallSubnet  🚪 GatewaySubnet
+      10.0.1.0/26          10.0.2.0/26          10.0.3.0/26
+          |               |                |
+          ▼               ▼                ▼
    Azure Bastion      Azure Firewall      VPN Gateway
-     Standard           Standard          (Gateway-ready)
-        |                  |
-   Bastion PIP        Firewall PIP
-        |                  |
-   Secure VM Access  Network Traffic Control
+     Standard           Standard          (Future)
+          |               |
+          ▼               ▼
+     Private VM       Network Security
+       Access           & Traffic Control
 ```
 
-## 📋 Infrastructure Details
+*Note: VPN Gateway is shown as future-ready; it is not provisioned by the configuration below.*
 
-| Component | Configuration |
-|---|---|
-| Environment | DEV |
-| Azure Region | East US |
-| Resource Group | dev-rg-hub |
-| Hub VNet | dev-vnet-hub |
-| Address Space | 10.0.0.0/16 |
-| Bastion SKU | Standard |
-| Bastion Scale Units | 2 |
-| Firewall SKU | AZFW_VNet |
-| Firewall Tier | Standard |
-| Public IP SKU | Standard |
-| IP Allocation | Static |
-| Availability Zones | 1, 2, 3 |
+---
+
+## 📋 Infrastructure Configuration
+
+| Resource | Name | Configuration |
+|---|---|---|
+| Resource Group | `dev-rg-hub` | East US |
+| Virtual Network | `dev-vnet-hub` | `10.0.0.0/16` |
+| Bastion Subnet | `AzureBastionSubnet` | `10.0.1.0/26` |
+| Firewall Subnet | `AzureFirewallSubnet` | `10.0.2.0/26` |
+| Gateway Subnet | `GatewaySubnet` | `10.0.3.0/26` |
+| Bastion | `dev-bastion` | Standard |
+| Firewall | `dev-azure-firewall` | Standard |
 
 ## 🌐 Network Address Plan
 
 | Subnet | Address Prefix | Purpose |
 |---|---|---|
-| AzureBastionSubnet | 10.0.1.0/26 | Secure VM access |
-| AzureFirewallSubnet | 10.0.2.0/26 | Network security |
-| GatewaySubnet | 10.0.3.0/26 | VPN Gateway connectivity |
-
-**Note:** All three subnet ranges are within the Hub VNet address space and do not overlap with each other.
-
-## 🔐 Azure Bastion Configuration
-
-- SKU: Standard
-- Scale Units: 2
-- Copy/Paste: Enabled
-- File Copy: Disabled
-- IP Connect: Disabled
-- Shareable Link: Disabled
-- Tunneling: Disabled
-
-Azure Bastion provides secure VM connectivity through the Azure Portal without requiring public IP addresses on individual VMs.
-
-## 🔥 Azure Firewall Configuration
-
-- SKU Name: AZFW_VNet
-- SKU Tier: Standard
-- Threat Intelligence Mode: Alert
-- Availability Zones: 1, 2, 3
-- Dedicated AzureFirewallSubnet
-- Standard Static Public IP
-
-Azure Firewall provides centralized network traffic filtering and security for Hub-and-Spoke infrastructure.
+| AzureBastionSubnet | `10.0.1.0/26` | Secure VM access |
+| AzureFirewallSubnet | `10.0.2.0/26` | Centralized traffic filtering |
+| GatewaySubnet | `10.0.3.0/26` | VPN Gateway integration |
 
 ## 🌍 Public IP Configuration
 
-| Public IP | SKU | Allocation | IP Version |
-|---|---|---|---|
-| AzureFirewall | Standard | Static | IPv4 |
-| AzureBastion | Standard | Static | IPv4 |
+| Public IP | SKU | Allocation | IP Version | Zones |
+|---|---|---|---|---|
+| AzureFirewall | Standard | Static | IPv4 | 1, 2, 3 |
+| AzureBastion | Standard | Static | IPv4 | 1, 2, 3 |
 
-Both Public IP resources are configured with availability zones 1, 2 and 3.
+## 🛡️ Azure Bastion Configuration
+
+| Setting | Value |
+|---|---|
+| Name | `dev-bastion` |
+| Resource Group | `dev-rg-hub` |
+| Virtual Network | `dev-vnet-hub` |
+| Subnet | `AzureBastionSubnet` |
+| SKU | Standard |
+| Scale Units | 2 |
+| Copy/Paste | Enabled |
+| File Copy | Disabled |
+| IP Connect | Disabled |
+| Shareable Link | Disabled |
+| Tunneling | Disabled |
+
+## 🔥 Azure Firewall Configuration
+
+| Setting | Value |
+|---|---|
+| Name | `dev-azure-firewall` |
+| Resource Group | `dev-rg-hub` |
+| Virtual Network | `dev-vnet-hub` |
+| Subnet | `AzureFirewallSubnet` |
+| SKU Name | `AZFW_VNet` |
+| SKU Tier | Standard |
+| Threat Intelligence | Alert |
+| Availability Zones | 1, 2, 3 |
+
+---
 
 ## ⚙️ Terraform Configuration
 
-### Environment
+### 1. Environment Variables
 
 ```hcl
 environment = "dev"
 ```
 
-### Resource Group
+### 2. Resource Group
 
 ```hcl
 resource_groups = {
-  rg-hub = {
-    name     = "hub"
+  hub = {
+    name     = "dev-rg-hub"
     location = "East US"
-
-    tags = {
-      Project     = "Azure-Terraform"
-      Environment = "Dev-hub"
-    }
   }
 }
 ```
 
-### Virtual Network
+### 3. Virtual Network
 
 ```hcl
 virtual_networks = {
-  vnet-hub = {
-    name                = "hub"
+  hub = {
+    name                = "dev-vnet-hub"
     resource_group_name = "dev-rg-hub"
     location            = "East US"
     address_space       = ["10.0.0.0/16"]
@@ -147,96 +145,220 @@ virtual_networks = {
 }
 ```
 
-### Subnets
+### 4. Subnets
 
-The Hub network contains three dedicated subnets:
+```hcl
+subnets = {
+  bastion = {
+    name                 = "AzureBastionSubnet"
+    resource_group_name  = "dev-rg-hub"
+    virtual_network_name = "dev-vnet-hub"
+    address_prefixes     = ["10.0.1.0/26"]
+  }
 
-- AzureBastionSubnet
-- AzureFirewallSubnet
-- GatewaySubnet
+  firewall = {
+    name                 = "AzureFirewallSubnet"
+    resource_group_name  = "dev-rg-hub"
+    virtual_network_name = "dev-vnet-hub"
+    address_prefixes     = ["10.0.2.0/26"]
+  }
 
-### Public IPs
+  gateway = {
+    name                 = "GatewaySubnet"
+    resource_group_name  = "dev-rg-hub"
+    virtual_network_name = "dev-vnet-hub"
+    address_prefixes     = ["10.0.3.0/26"]
+  }
+}
+```
 
-Two Standard Static Public IP resources are configured for Azure Bastion and Azure Firewall.
+### 5. Public IP Addresses
 
-### Bastion and Firewall
+```hcl
+public_ips = {
+  AzureFirewall = {
+    name                = "AzureFirewall"
+    resource_group_name = "dev-rg-hub"
+    location            = "East US"
+    allocation_method   = "Static"
+    sku                 = "Standard"
+    ip_version          = "IPv4"
+    zones               = ["1", "2", "3"]
+    domain_name_label   = "dev-azurefirewall-public"
+  }
 
-Both services are deployed inside the Hub VNet using their respective dedicated subnets.
+  AzureBastion = {
+    name                = "AzureBastion"
+    resource_group_name = "dev-rg-hub"
+    location            = "East US"
+    allocation_method   = "Static"
+    sku                 = "Standard"
+    ip_version          = "IPv4"
+    zones               = ["1", "2", "3"]
+    domain_name_label   = "dev-azurebastion-public"
+  }
+}
+```
 
-## 🚀 Terraform Deployment
+### 6. Azure Bastion
 
-Run the following commands from the development environment directory.
+```hcl
+bastions = {
+  hub = {
+    name                = "dev-bastion"
+    resource_group_name = "dev-rg-hub"
+    location            = "East US"
 
-### 1. Initialize Terraform
+    virtual_network_name = "dev-vnet-hub"
+    subnet_name          = "AzureBastionSubnet"
 
-```bash
+    public_ip_name = "AzureBastion"
+
+    sku         = "Standard"
+    scale_units = 2
+
+    copy_paste_enabled       = true
+    file_copy_enabled        = false
+    ip_connect_enabled       = false
+    shareable_link_enabled   = false
+    tunneling_enabled        = false
+  }
+}
+```
+
+### 7. Azure Firewall
+
+```hcl
+azure_firewalls = {
+  hub = {
+    name                = "dev-azure-firewall"
+    resource_group_name = "dev-rg-hub"
+    location            = "East US"
+
+    virtual_network_name = "dev-vnet-hub"
+    subnet_name          = "AzureFirewallSubnet"
+
+    public_ip_name                = "AzureFirewall"
+    public_ip_resource_group_name = "dev-rg-hub"
+
+    sku_name         = "AZFW_VNet"
+    sku_tier         = "Standard"
+    threat_intel_mode = "Alert"
+
+    zones = ["1", "2", "3"]
+  }
+}
+```
+
+---
+
+## 📂 Suggested Project Structure
+
+```text
+terraform-hub-spoke/
+│
+├── module/
+│   ├── Resource-Group/
+│   ├── Virtual-Network/
+│   ├── Subnet/
+│   ├── Public-IP/
+│   ├── Bastion/
+│   └── Azure-Firewall/
+│
+└── env/
+    └── dev/
+        ├── main.tf
+        ├── provider.tf
+        ├── backend.tf
+        ├── variables.tf
+        ├── terraform.tfvars
+        └── outputs.tf
+```
+
+*Adjust the folder names to match the actual repository structure.*
+
+---
+
+## 🚀 Deployment Guide
+
+### Prerequisites
+
+- Azure Subscription
+- Azure CLI
+- Terraform
+- Azure Contributor permissions (and any additional permissions required for networking resources)
+
+### Step 1: Login to Azure
+
+```powershell
+az login
+```
+
+### Step 2: Select Subscription
+
+```powershell
+az account set --subscription "<SUBSCRIPTION_ID>"
+```
+
+### Step 3: Initialize Terraform
+
+```powershell
 terraform init
 ```
 
-### 2. Format Configuration
+### Step 4: Format Terraform Files
 
-```bash
+```powershell
 terraform fmt -recursive
 ```
 
-### 3. Validate Configuration
+### Step 5: Validate Configuration
 
-```bash
+```powershell
 terraform validate
 ```
 
-### 4. Review Deployment Plan
+### Step 6: Review Deployment Plan
 
-```bash
+```powershell
 terraform plan
 ```
 
-### 5. Deploy Infrastructure
+### Step 7: Deploy Infrastructure
 
-```bash
+```powershell
 terraform apply
 ```
 
-### 6. View Outputs
+### Step 8: Destroy Infrastructure
 
-```bash
-terraform output
-```
-
-### 7. Destroy Infrastructure
-
-```bash
+```powershell
 terraform destroy
 ```
 
-⚠️ Review dependencies before destroying Hub infrastructure because Spoke networks and connected resources may depend on it.
+⚠️ **Warning:** Destroying the Hub infrastructure can disconnect connected Spoke networks and workloads. Review the Terraform plan before applying destructive changes.
 
-## 🔒 Security Best Practices
+---
 
-- Use Azure Bastion for secure administrative access.
-- Route appropriate network traffic through Azure Firewall.
-- Apply least-privilege Azure RBAC permissions.
-- Enable Firewall diagnostic settings and monitoring.
-- Use Network Security Groups where required.
-- Keep Public IP exposure to a minimum.
-- Use Azure Firewall Policy for centralized rule management.
-- Configure User Defined Routes for Spoke traffic where required.
+## 🔐 Security Best Practices
 
-## 📚 Azure Documentation
+- 🛡️ Use Azure Bastion instead of exposing VM RDP/SSH ports publicly.
+- 🔥 Route appropriate outbound traffic through Azure Firewall.
+- 🔑 Use Azure RBAC and least-privilege permissions.
+- 🌐 Keep management and workload subnets separated.
+- 🔒 Store Terraform state securely in an Azure Storage backend.
+- 🔍 Enable diagnostic settings and monitor firewall logs.
+- 🚫 Avoid hardcoding secrets in Terraform files.
 
-- [Azure Hub-and-Spoke Network Topology](https://learn.microsoft.com/azure/architecture/networking/architecture/hub-spoke)
-- [Azure Virtual Network](https://learn.microsoft.com/azure/virtual-network/virtual-networks-overview)
-- [Azure Bastion](https://learn.microsoft.com/azure/bastion/bastion-overview)
-- [Azure Firewall](https://learn.microsoft.com/azure/firewall/overview)
-- [Azure VPN Gateway](https://learn.microsoft.com/azure/vpn-gateway/vpn-gateway-about-vpngateways)
+## 📚 Official Documentation
+
+- [Azure Virtual Network](https://learn.microsoft.com/azure/virtual-network/)
+- [Azure Bastion](https://learn.microsoft.com/azure/bastion/)
+- [Azure Firewall](https://learn.microsoft.com/azure/firewall/)
 - [Terraform AzureRM Provider](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs)
 
 ---
 
 <p align="center">
-  ☁️ Built with Microsoft Azure
-  <br/>
-  ⚙️ Infrastructure as Code with Terraform
-  <br/>
-  🔐 Secure Hub Network Architecture
+  <b>🚀 Built with ❤️ using Terraform & Microsoft Azure</b>
 </p>
